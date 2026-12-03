@@ -9,9 +9,31 @@
 </head>
 <body class="bg-gray-50 text-gray-800 p-4 md:p-8">
 
-  <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl p-6">
-    <h1 class="text-2xl font-bold mb-6 text-center" id="formTitle">لوحة إضافة العقارات</h1>
+  <!-- بيانات المستخدم الحالي -->
+  <div class="max-w-4xl mx-auto mb-4 flex justify-between items-center bg-white p-4 rounded-xl shadow-sm">
+    <div>
+      <span class="font-bold">مرحباً، </span>
+      <span id="userName" class="text-blue-600 font-bold"></span>
+      <span id="userRole" class="text-xs bg-gray-200 px-2 py-1 rounded mr-2"></span>
+    </div>
+    <a href="/" class="text-sm text-gray-500 hover:text-black">← العودة للموقع</a>
+  </div>
 
+  <!-- قسم إضافة مدير (يظهر للسوبر أدمن فقط) -->
+  <div id="agentSection" class="max-w-4xl mx-auto bg-blue-50 border border-blue-200 rounded-2xl shadow-sm p-6 mb-6 hidden">
+    <h2 class="text-lg font-bold text-blue-800 mb-4">👑 إنشاء حساب مدير فرعي</h2>
+    <form id="agentForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <input type="text" id="agentName" placeholder="اسم المكتب / المدير" required class="border rounded-lg p-2 text-sm">
+      <input type="email" id="agentEmail" placeholder="البريد الإلكتروني" required class="border rounded-lg p-2 text-sm text-left" dir="ltr">
+      <input type="text" id="agentPassword" placeholder="كلمة المرور" required class="border rounded-lg p-2 text-sm text-left" dir="ltr">
+      <button type="submit" class="bg-blue-600 text-white font-bold rounded-lg p-2 text-sm hover:bg-blue-700">إنشاء الحساب</button>
+    </form>
+    <div id="agentMsg" class="mt-2 text-sm font-bold"></div>
+  </div>
+
+  <!-- فورم إضافة العقارات -->
+  <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl p-6">
+    <h1 class="text-2xl font-bold mb-6 text-center" id="formTitle">إضافة عقار جديد</h1>
     <form id="addForm" class="space-y-4">
       <input type="hidden" id="propertyId" value="">
       
@@ -21,7 +43,7 @@
           <input type="text" id="title" required class="w-full border rounded-lg p-2">
         </div>
         <div>
-          <label class="block text-sm font-bold mb-1">وصف قصير (مثال: 3 غرف في الرياض)</label>
+          <label class="block text-sm font-bold mb-1">وصف قصير</label>
           <input type="text" id="short" required class="w-full border rounded-lg p-2">
         </div>
       </div>
@@ -88,9 +110,8 @@
         </label>
       </div>
 
-      <!-- رقم الهاتف الجديد -->
       <div>
-        <label class="block text-sm font-bold mb-1">رقم هاتف التواصل (اختياري)</label>
+        <label class="block text-sm font-bold mb-1">رقم هاتف التواصل</label>
         <input type="text" id="contact_phone" placeholder="مثال: 0912345678" class="w-full border rounded-lg p-2 text-left" dir="ltr">
       </div>
 
@@ -109,39 +130,55 @@
       </div>
 
       <div>
-        <label class="block text-sm font-bold mb-1">رابط الفيديو (اختياري - اتركه فارغاً إذا لم يوجد)</label>
+        <label class="block text-sm font-bold mb-1">رابط الفيديو (اختياري)</label>
         <input type="text" id="video" class="w-full border rounded-lg p-2 text-left" dir="ltr">
       </div>
 
       <div class="flex gap-2">
         <button type="submit" id="submitBtn" class="w-full bg-black text-white font-bold py-3 rounded-xl hover:bg-gray-800 transition">
-          حفظ العقار ونشره
+          حفظ العقار
         </button>
         <button type="button" id="cancelBtn" onclick="resetForm()" class="hidden w-1/3 bg-gray-300 text-black font-bold py-3 rounded-xl hover:bg-gray-400 transition">
           إلغاء التعديل
         </button>
       </div>
     </form>
-    
     <div id="message" class="mt-4 text-center font-bold"></div>
   </div>
 
-  <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl p-6 mt-8">
-    <h2 class="text-xl font-bold mb-4">الشقق المضافة حالياً</h2>
+  <!-- قائمة العقارات -->
+  <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl p-6 mt-8">
+    <h2 class="text-xl font-bold mb-4">العقارات الخاصة بك</h2>
     <div id="propertiesList" class="space-y-3">
       <p class="text-gray-500">جاري التحميل...</p>
     </div>
   </div>
 
   <script>
-    // الحماية
+    let currentUserRole = 'user';
+
     async function checkAdmin() {
       try {
         const res = await fetch('/api/auth/me');
         if (!res.ok) throw new Error('غير مسجل');
         const user = await res.json();
-        if (user.role !== 'admin') {
-          document.body.innerHTML = '<h1 style="text-align:center; margin-top:50px; color:red;">عذراً، هذه الصفحة مخصصة للمسؤول فقط.</h1>';
+        
+        if (user.role !== 'admin' && user.role !== 'super_admin') {
+          document.body.innerHTML = '<h1 style="text-align:center; margin-top:50px; color:red;">عذراً، هذه الصفحة مخصصة للمدراء فقط.</h1>';
+          return;
+        }
+        
+        currentUserRole = user.role;
+        document.getElementById('userName').innerText = user.name;
+        
+        const roleBadge = document.getElementById('userRole');
+        if (user.role === 'super_admin') {
+          roleBadge.innerText = 'المدير الأعلى';
+          roleBadge.className = 'text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded mr-2 font-bold';
+          document.getElementById('agentSection').classList.remove('hidden');
+        } else {
+          roleBadge.innerText = 'مدير';
+          roleBadge.className = 'text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded mr-2 font-bold';
         }
       } catch (e) {
         window.location.href = '/';
@@ -149,21 +186,51 @@
     }
     checkAdmin();
 
-    // جلب الشقق
-       async function loadProperties() {
+    // إنشاء مدير فرعي (للمدير الأعلى فقط)
+    document.getElementById('agentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('agentMsg');
+      msg.innerText = 'جاري الإنشاء...';
+      msg.className = 'mt-2 text-sm font-bold text-blue-600';
+
+      try {
+        const res = await fetch('/api/admin-create-agent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('agentName').value,
+            email: document.getElementById('agentEmail').value,
+            password: document.getElementById('agentPassword').value
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          msg.innerText = 'تم إنشاء الحساب بنجاح! يمكنه الآن الدخول من صفحة تسجيل الدخول.';
+          msg.className = 'mt-2 text-sm font-bold text-green-600';
+          document.getElementById('agentForm').reset();
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (err) {
+        msg.innerText = 'خطأ: ' + err.message;
+        msg.className = 'mt-2 text-sm font-bold text-red-600';
+      }
+    });
+
+    // جلب الشقق من admin-list
+    async function loadProperties() {
       const listDiv = document.getElementById('propertiesList');
       try {
-        const res = await fetch('/api/properties');
-        const result = await res.json();
-        const data = result.data || []; // قراءة المصفوفة من داخل الكائن
+        const res = await fetch('/api/admin-list');
+        const data = await res.json();
         
-        if (data.length === 0) {
-          listDiv.innerHTML = '<p class="text-gray-500">لا توجد شقق مضافة.</p>';
+        if (!Array.isArray(data) || data.length === 0) {
+          listDiv.innerHTML = '<p class="text-gray-500">لا توجد شقق مضافة حتى الآن.</p>';
           return;
         }
 
         listDiv.innerHTML = data.map(p => `
-          <div class="flex flex-col md:flex-row justify-between items-center border p-3 rounded-lg gap-2">
+          <div class="flex flex-col md:flex-row justify-between items-center border p-3 rounded-lg gap-2 bg-gray-50">
             <div class="text-right w-full">
               <p class="font-bold">${p.title}</p>
               <p class="text-sm text-gray-500">${p.price} جنيه | هاتف: ${p.contact_phone || 'غير محدد'}</p>
@@ -179,7 +246,6 @@
       }
     }
 
-    // مسح شقة
     async function deleteProperty(id) {
       if (!confirm('هل أنت متأكد من حذف هذه الشقة؟')) return;
       try {
@@ -200,7 +266,6 @@
       }
     }
 
-    // تعديل شقة
     function editProperty(p) {
       document.getElementById('propertyId').value = p.id;
       document.getElementById('title').value = p.title;
@@ -222,7 +287,6 @@
       document.getElementById('long_description').value = p.long_description;
       document.getElementById('video').value = p.video || '';
       
-      // تحويل مصفوفة الصور إلى نص
       const imgs = p.images ? JSON.parse(p.images) : [];
       document.getElementById('images').value = imgs.join('\n');
 
@@ -235,12 +299,11 @@
     function resetForm() {
       document.getElementById('addForm').reset();
       document.getElementById('propertyId').value = '';
-      document.getElementById('formTitle').innerText = 'لوحة إضافة العقارات';
-      document.getElementById('submitBtn').innerText = 'حفظ العقار ونشره';
+      document.getElementById('formTitle').innerText = 'إضافة عقار جديد';
+      document.getElementById('submitBtn').innerText = 'حفظ العقار';
       document.getElementById('cancelBtn').classList.add('hidden');
     }
 
-    // إرسال الفورم (إضافة أو تعديل)
     document.getElementById('addForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
@@ -301,7 +364,7 @@
         msg.className = 'mt-4 text-center font-bold text-red-600';
         msg.innerText = 'خطأ: ' + error.message;
       } finally {
-        btn.innerText = isEdit ? 'حفظ التعديلات' : 'حفظ العقار ونشره';
+        btn.innerText = isEdit ? 'حفظ التعديلات' : 'حفظ العقار';
         btn.disabled = false;
       }
     });
